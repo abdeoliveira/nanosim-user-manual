@@ -128,14 +128,77 @@ são submetidos a ela com a opção `--reservation=NOME`.
 
 ## Programas
 
-Compiladores e bibliotecas MPI são carregados com o comando `module`. Use `module avail` para ver o que está disponível
-e `module load` para carregar.
+Compiladores, bibliotecas e interpretadores são carregados com o comando `module`. Use `module avail` para ver o que
+está disponível e `module load` para carregar. Os mesmos módulos existem no `headnode` e em todos os `nodes`, por isso
+carregue nos scripts de submissão os mesmos módulos usados para compilar.
+
+Ao entrar no cluster, os módulos `gnu15` (GCC 15, com `gcc`, `g++` e `gfortran`) e `openmpi5` (OpenMPI 5) já estão
+carregados.
+
+| Módulo | Conteúdo |
+|---|---|
+| `gnu15`, `openmpi5`, `mpich` | compiladores GNU 15 (C, C++, Fortran) e MPI |
+| `cmake` | CMake 4 |
+| `fftw` | FFTW 3 (com suporte a MPI) |
+| `openblas`, `scalapack` | BLAS, LAPACK e ScaLAPACK |
+| `netcdf`, `netcdf-fortran`, `hdf5`, `phdf5` | bibliotecas de entrada e saída |
+| `gsl`, `metis` | GNU Scientific Library e METIS |
+| `python` | Python 3.12 |
+| `ruby` | Ruby 3.3 |
 
 Cada usuário compila os próprios programas no seu `/home`. Programas compilados no sistema anterior **não** foram
 copiados e precisam ser compilados novamente, assim como ambientes conda ou Python (venv), que devem ser recriados.
 
-Programas de uso comum (por exemplo LAMMPS e SIESTA) serão disponibilizados pelos administradores como módulos.
-Esta seção será atualizada quando isso acontecer.
+### LAMMPS
+
+Receita testada no cluster, a partir do código-fonte do LAMMPS (pasta `lammps-*`)
+
+```
+module load gnu15 openmpi5 cmake fftw
+mkdir lammps-*/build && cd lammps-*/build
+cmake ../cmake -C ../cmake/presets/basic.cmake -D FFT=FFTW3 -D CMAKE_PREFIX_PATH=$FFTW_DIR
+make -j 8
+```
+
+Pacotes adicionais são ativados com `-D PKG_NOME=on` no comando `cmake`. No script de submissão use
+`module load gnu15 openmpi5 fftw` e `mpirun caminho/para/lmp -in entrada.in`.
+
+### SIESTA
+
+Receita testada no cluster, a partir do repositório do SIESTA (pasta `siesta`)
+
+```
+module load gnu15 openmpi5 cmake openblas scalapack netcdf netcdf-fortran
+cmake -S siesta -B build -DSIESTA_WITH_MPI=ON -DSIESTA_WITH_NETCDF=ON -DSIESTA_WITH_FLOOK=OFF \
+      -DBLAS_LIBRARY="-L$OPENBLAS_LIB -lopenblas" -DLAPACK_LIBRARY="-L$OPENBLAS_LIB -lopenblas" \
+      -DSCALAPACK_LIBRARY="-L$SCALAPACK_LIB -lscalapack"
+cmake --build build -j 8
+```
+
+O executável fica em `build/Src/siesta`. No script de submissão carregue os mesmos módulos.
+
+### Python
+
+Use o módulo `python` e crie um ambiente virtual (venv) no seu `/home`. Os pacotes são instalados no `headnode`, que
+tem acesso à internet (os `nodes` não têm).
+
+```
+module load python
+python -m venv ~/venvs/meuenv
+source ~/venvs/meuenv/bin/activate
+pip install numpy scipy ase
+```
+
+No script de submissão use `module load python` e `source ~/venvs/meuenv/bin/activate` antes de chamar o Python.
+
+### Ruby
+
+Use o módulo `ruby`. O comando `gem install` instala as *gems* na pasta `~/.gem` do seu `/home`.
+
+```
+module load ruby
+gem install NOME
+```
 
 ## Backups
 
@@ -144,5 +207,15 @@ Esta seção será atualizada quando isso acontecer.
 > -- Luiz Cuiuba.
 >
 
-Um disco dedicado a backups do `/home` foi instalado. A rotina de backups e a política de retenção estão sendo
-configuradas e serão descritas aqui. Até lá, mantenha cópia dos seus dados importantes fora do cluster.
+Snapshots do `/home` são feitos todas as noites em um disco dedicado a backups.
+
+A política de retenção é a que se segue
+
+* Um snapshot por dia é mantido nos últimos 7 dias.
+* Um snapshot por semana é mantido nas últimas 4 semanas.
+* Um snapshot por mês é mantido nos últimos 6 meses.
+* Nenhum snapshot é mantido por mais de 6 meses.
+
+Os backups não ficam acessíveis diretamente aos usuários. Para recuperar um arquivo apagado ou uma versão anterior,
+contacte os administradores do cluster informando o caminho do arquivo e a data aproximada. Pastas `.cache` não entram
+nos backups. Mesmo com os backups, mantenha cópia dos seus dados importantes fora do cluster.
