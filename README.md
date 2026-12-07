@@ -2,114 +2,147 @@
 
 Prof. Dr. Alan Barros de Oliveira
 
-Departamento de Física, Universidade Federal de Ouro Preto, Ouro Preto, MG, Ouro Preto, MG, Brasil. 35400-000.
+Departamento de Física, Universidade Federal de Ouro Preto, Ouro Preto, MG, Brasil. 35400-000.
 
-## Conexão
-
-A conexão é feita via ssh através de terminal, com o comando `ssh -p PORT USERNAME@HOSTIP`.
-Os dados de  `PORT`, `USERNAME` e `HOSTIP` são fornecidos diretamente ao usuário, juntamente com a senha de acesso.
+> Em dezembro de 2026 o cluster foi reinstalado do zero, com novo sistema operacional (Rocky Linux 9),
+> sistema de filas (Slurm) e acesso somente por chave SSH. Este manual descreve o funcionamento atual.
 
 ## Definições
 
 O computador principal será denominado de `headnode` neste documento, enquanto os secundários serão chamados de `nodes`.
-Estes últimos seguem o padrão de nomeclatura `n01, n02, ...`. Nos exemplos dados ao longo do texto, usamos `n##` para denominar
-um `node` genérico.
+Estes últimos seguem o padrão de nomenclatura `n01, n02, ...`, além do `gosma`. Nos exemplos dados ao longo do texto,
+usamos `n##` para denominar um `node` genérico.
 
-## Visão Geral
+## Conexão
 
-O comando `top-nodes` pode ser usado para se ter uma visão do estado do cluster.
-O número de *cores* listado refere-se aos cores reais, 
-desprezando os cores [Intel Hyper-Threading Technology](https://www.intel.com/content/www/us/en/architecture-and-technology/hyper-threading/hyper-threading-technology.html).
+O acesso é feito **somente por chave SSH**. Não há senha de acesso.
 
-Os `nodes` `n01` e `n02` possuem 16 cores reais, 
-mas 8 tem clock 4,90 GHz e 8 tem clock 3,60 GHz. Portanto, jobs submetidos com 16 cores serão processados com base nos cores mais lentos. 
+1. No seu computador, crie um par de chaves (uma única vez). O comando funciona em Linux, macOS e Windows 10/11.
+
+   ```
+   ssh-keygen -t ed25519
+   ```
+
+   Defina uma *passphrase* quando o programa pedir. Ela protege a sua chave caso o seu computador seja roubado.
+
+2. Envie aos administradores **somente a parte pública** da chave, o arquivo `~/.ssh/id_ed25519.pub` (uma linha).
+   **Nunca envie o arquivo sem `.pub`**, que é a sua chave privada.
+
+3. Os administradores vão conferir com você a impressão digital (*fingerprint*) da chave, que você obtém com
+
+   ```
+   ssh-keygen -lf ~/.ssh/id_ed25519.pub
+   ```
+
+4. Depois de instalada a chave, conecte-se com `ssh -p PORT USERNAME@HOSTIP`.
+   Os dados de `PORT`, `USERNAME` e `HOSTIP` são fornecidos diretamente ao usuário.
+
+Para não digitar tudo a cada conexão, crie no seu computador o arquivo `~/.ssh/config` com
+
+```
+Host nanosim
+    HostName HOSTIP
+    Port PORT
+    User USERNAME
+```
+
+e conecte-se apenas com `ssh nanosim`.
+
+### Transferência de arquivos
+
+Use `scp` ou `rsync` pela mesma conexão SSH. Por exemplo
+
+```
+scp -P PORT arquivo.dat USERNAME@HOSTIP:~/pasta/
+rsync -av -e "ssh -p PORT" pasta/ USERNAME@HOSTIP:~/pasta/
+```
+
+Com o `~/.ssh/config` acima, basta `scp arquivo.dat nanosim:~/pasta/`.
+
+## Visão geral
+
+Os `nodes` estão organizados em filas (*partitions*) do Slurm. O comando `sinfo` mostra o estado de cada fila e de cada `node`.
+
+| Fila | `Nodes` | CPUs por `node` | Memória disponível por `node` |
+|---|---|---|---|
+| `small` | `n03` a `n07`, `n13` | 8 | 2 GB (`n13`, 6 GB) |
+| `medium` (padrão) | `n08` a `n12` | 12 | 13,8 GB |
+| `large` | `n01`, `n02` | 16 | 30 GB |
+| `gosma` | `gosma` | 64 | 126 GB |
+
+O número de CPUs inclui os *threads* da tecnologia [Intel Hyper-Threading](https://www.intel.com/content/www/us/en/architecture-and-technology/hyper-threading/hyper-threading-technology.html),
+isto é, dois por *core* físico.
+
+Nos `nodes` `n01` e `n02` o Slurm usa apenas os 8 *cores* rápidos (16 CPUs com Hyper-Threading). Os 8 *cores* mais
+lentos desses processadores não são usados pelo sistema de filas.
+
+O sistema de cada `node` roda inteiramente na memória RAM e ocupa cerca de 1,5 GB dela. Por isso a memória disponível
+para os jobs é menor que a memória instalada, sobretudo nos `nodes` de 4 GB da fila `small`.
 
 ## Quota em disco
 
-Todos os usuários iniciam com uma cota em disco de `400 Gb` para o `/home`, 
-com `100 Gb` *adicionais* por um período de `7 dias` (*grace period*). 
-Pedidos justificados para aumento de quota podem ser feitos aos administradores do 
-cluster.
+Todos os usuários têm uma quota em disco de `100 GB` no `/home`, que pode ser ultrapassada até `120 GB` por um período
+de `7 dias` (*grace period*). O comando `quota -s` mostra o seu uso atual. Pedidos justificados para aumento de quota
+podem ser feitos aos administradores do cluster.
 
 ## Submissão de jobs
 
-* Jobs devem ser submetidos diretamente nos `nodes`. 
-* **Não execute programas no `headnode`.** 
-* Não há sistema de filas no momento. 
+* Os jobs são submetidos ao **sistema de filas Slurm**, a partir do `headnode`.
+* **Não execute programas no `headnode`.** Ele serve apenas para editar arquivos, compilar e submeter jobs.
+* Não é possível entrar por SSH em um `node` onde você não tenha um job em execução.
 
-Sugerimos os passos a seguir:
+Um script de submissão mínimo, salvo por exemplo como `job.sh`
 
-1. No `headnode`, use o commando `top-nodes` para visualizar o estado geral do cluster.
-2. Conecte-se a um `node` livre, fazendo `ssh -p 1003 n##`.
-3. Execute seus programas.
-4. Saia do `node` executando `exit` no terminal. Para conferir se seus jobs 
-continuam rodando após logout do  `node`, execute `top-nodes n##` no `headnode`.
+```
+#!/bin/bash
+#SBATCH --job-name=teste
+#SBATCH --partition=medium
+#SBATCH --nodes=1
+#SBATCH --ntasks=12
+#SBATCH --time=2-00:00:00
+#SBATCH --output=%x-%j.out
+
+module load gnu15 openmpi5
+mpirun ./meu_programa
+```
+
+Comandos mais usados
+
+| Comando | Função |
+|---|---|
+| `sbatch job.sh` | submete o job |
+| `squeue -u $USER` | lista os seus jobs |
+| `scancel JOBID` | cancela um job |
+| `sinfo` | estado das filas e dos `nodes` |
+| `srun -p small --pty bash` | sessão interativa em um `node` (para testes curtos) |
+
+O tempo máximo por job é de 7 dias, exceto na fila `gosma`.
 
 ## Reserva de `nodes`
 
-Mediante solicitação justificada aos administradores do cluster, qualquer usuário 
-pode pedir a reserva de `nodes` para si por um período de tempo determinado. 
-Geralmente o pedido se justifica devido a prazos curtos para finalizações de 
-artigos, teses, dissertações etc. Unidades reservadas aparecerão com status 
-`LOCKED (username)` , onde `username` é o nome de usuário a quem o `node` está reservado.
+Mediante solicitação justificada aos administradores do cluster, qualquer usuário
+pode pedir a reserva de `nodes` para si por um período de tempo determinado.
+Geralmente o pedido se justifica devido a prazos curtos para finalizações de
+artigos, teses, dissertações etc. A reserva é feita no próprio Slurm e os jobs
+são submetidos a ela com a opção `--reservation=NOME`.
+
+## Programas
+
+Compiladores e bibliotecas MPI são carregados com o comando `module`. Use `module avail` para ver o que está disponível
+e `module load` para carregar.
+
+Cada usuário compila os próprios programas no seu `/home`. Programas compilados no sistema anterior **não** foram
+copiados e precisam ser compilados novamente, assim como ambientes conda ou Python (venv), que devem ser recriados.
+
+Programas de uso comum (por exemplo LAMMPS e SIESTA) serão disponibilizados pelos administradores como módulos.
+Esta seção será atualizada quando isso acontecer.
 
 ## Backups
 
 >
-> "Quem tem dois, tem um. Quem tem um, não tem nenhum".  
-> -- Luiz Cuiuba. 
+> "Quem tem dois, tem um. Quem tem um, não tem nenhum".
+> -- Luiz Cuiuba.
 >
 
-Snapshots do `/home` são feitos diariamente e armazenados 
-em `/backups/users/`. 
-
-A política de rentenção de backups é a que se segue:
-
-* Todos os backups das últimas 24h são mantidos.
-* Um snapshot por dia é mantido nos últimos 7 dias.
-* Um snapshot por semana é mantido nos últimos 30 dias.
-* Um snapshot por mês é mantidos nos últimos 6 meses.
-* Nenhum snapshot é mantido por mais de 6 meses.
-
-### LAMMPS 
-
-Está instalado com o nome de `lmp` com os pacotes adicionais `CLASS2`, `EXTRA-COMPUTE`, `KSPACE`,`MANYBODY`,`MC`,`MISC`,`MOLECULE`, `OPENMP`, `REAXFF` e `RIGID`.
-
-Caso necessite de uma compilação com outros pacotes que não os citados acima, contacte os administradores do cluster.
-
-### SIESTA e TRANSIESTA
-
-O Siesta está instalado com o nome de `siesta`, em modo PARALELO e com suporte ao Transiesta.
-
-#### Transiesta
-
-Não existe o executável `transiesta`. Para tanto, siga os passos abaixo (usaremos 4 cores
-apenas como exemplo):
-
-1. Para criar um eletrodo, execute `mpirun -np 4 siesta --electrode elec_input.fdf`
-2. Após criar os eletrodos, execute o Siesta normalmente, como `mpirun -np 4 siesta < input.fdf`
-
-## Configurações avançadas (opcional)
-
-### Conexão ssh sem senha entre `headnode` e `nodes`
-
-Siga os passos abaixo:
-
-1. No `headnode`, execute `ssh-keygen` e 
-aperte `enter` para todas as perguntas (sem digitar nada).
-2. Execute: `cat ~/.ssh/id_rsa.pub >> ~/.ssh/authorized_keys`.
-3. Crie o arquivo `~/.ssh/config` e escreva nele:
-
-```
-Host n*
-    Port 1003
-    StrictHostKeyChecking=no
-``` 
-
-Você já deve ser capaz de se conectar aos `nodes` sem senha, 
-executando `ssh n##`. 
-
-**OBS.:** Se você achar que esqueceu de algum passo ou fez algo de errado, basta
-fazer `rm -r ~/.ssh` no `headnode` e recomeçar.
-
-
+Um disco dedicado a backups do `/home` foi instalado. A rotina de backups e a política de retenção estão sendo
+configuradas e serão descritas aqui. Até lá, mantenha cópia dos seus dados importantes fora do cluster.
