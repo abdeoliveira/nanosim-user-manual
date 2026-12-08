@@ -26,12 +26,22 @@ O acesso é feito **somente por chave SSH**. Não há senha de acesso.
    Defina uma *passphrase* quando o programa pedir. Ela protege a sua chave caso o seu computador seja roubado.
 
 2. Envie aos administradores **somente a parte pública** da chave, o arquivo `~/.ssh/id_ed25519.pub` (uma linha).
+   No Windows ele fica em `C:\Users\<seu usuário>\.ssh\id_ed25519.pub`.
    **Nunca envie o arquivo sem `.pub`**, que é a sua chave privada.
 
-3. Os administradores vão conferir com você a impressão digital (*fingerprint*) da chave, que você obtém com
+3. Os administradores vão conferir com você a impressão digital (*fingerprint*) da chave **por um canal diferente**
+   daquele usado para enviar o arquivo `.pub` (por ligação ou pessoalmente, por exemplo, se a chave foi enviada pelo
+   WhatsApp). Assim se garante que a chave instalada é de fato a sua. Não envie a impressão digital junto com a chave.
+   Ela é obtida com
 
    ```
    ssh-keygen -lf ~/.ssh/id_ed25519.pub
+   ```
+
+   No Windows (PowerShell) use
+
+   ```
+   ssh-keygen -lf $env:USERPROFILE\.ssh\id_ed25519.pub
    ```
 
 4. Depois de instalada a chave, conecte-se com `ssh -p PORT USERNAME@HOSTIP`.
