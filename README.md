@@ -98,13 +98,20 @@ Um script de submissão mínimo, salvo por exemplo como `job.sh`
 #SBATCH --job-name=teste
 #SBATCH --partition=medium
 #SBATCH --nodes=1
-#SBATCH --ntasks=12
+#SBATCH --ntasks=6
+#SBATCH --hint=nomultithread
 #SBATCH --time=2-00:00:00
 #SBATCH --output=%x-%j.out
 
 module load gnu15 openmpi5
 mpirun ./meu_programa
 ```
+
+A opção `--hint=nomultithread` reserva um *core* físico inteiro para cada processo MPI, que é em geral o mais rápido
+para LAMMPS e SIESTA. Nesse caso `--ntasks` vai até o número de *cores* físicos do `node` (metade do número de CPUs da
+tabela, por exemplo 6 na fila `medium`). Para usar todos os *threads*, peça `--ntasks` igual ao número de CPUs, sem
+`--hint=nomultithread`, e rode com `mpirun --use-hwthread-cpus`. Sem essa opção o `mpirun` recusa iniciar, com a
+mensagem *more cpus than are available in your allocation*.
 
 Comandos mais usados
 
