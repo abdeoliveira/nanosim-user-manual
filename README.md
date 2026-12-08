@@ -115,8 +115,23 @@ Comandos mais usados
 | `scancel JOBID` | cancela um job |
 | `sinfo` | estado das filas e dos `nodes` |
 | `srun -p small --pty bash` | sessão interativa em um `node` (para testes curtos) |
+| `sacct` | histórico dos seus jobs (tempo, memória usada, estado final) |
+| `sshare` | o seu uso recente do cluster, que entra no cálculo da prioridade |
 
 O tempo máximo por job é de 7 dias, exceto na fila `gosma`.
+
+### Memória
+
+Peça a memória do job com `--mem` (por `node`) ou `--mem-per-cpu`. Sem essa opção, o job recebe um valor padrão
+por CPU, de 240 MB na fila `small`, 1100 MB na `medium`, 1800 MB na `large` e 1900 MB na `gosma`.
+**Um job que ultrapassa a memória pedida é encerrado** pelo sistema, com o estado `OUT_OF_MEMORY` no `sacct`.
+Isso protege os `nodes` e permite que vários jobs compartilhem o mesmo `node`.
+
+### Prioridade
+
+A ordem de execução dos jobs segue o critério de *fair share*. Quem usou muito o cluster nos últimos dias tem
+prioridade um pouco menor que quem usou pouco, e o tempo de espera na fila também aumenta a prioridade.
+Assim nenhum usuário ocupa o cluster sozinho por muito tempo.
 
 ## Reserva de `nodes`
 
