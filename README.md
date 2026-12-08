@@ -29,10 +29,7 @@ O acesso é feito **somente por chave SSH**. Não há senha de acesso.
    No Windows ele fica em `C:\Users\<seu usuário>\.ssh\id_ed25519.pub`.
    **Nunca envie o arquivo sem `.pub`**, que é a sua chave privada.
 
-3. Os administradores vão conferir com você a impressão digital (*fingerprint*) da chave **por um canal diferente**
-   daquele usado para enviar o arquivo `.pub` (por ligação ou pessoalmente, por exemplo, se a chave foi enviada pelo
-   WhatsApp). Assim se garante que a chave instalada é de fato a sua. Não envie a impressão digital junto com a chave.
-   Ela é obtida com
+3. Os administradores vão conferir com você a impressão digital (*fingerprint*) da chave, que você obtém com
 
    ```
    ssh-keygen -lf ~/.ssh/id_ed25519.pub
